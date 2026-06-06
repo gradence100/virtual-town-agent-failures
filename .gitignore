@@ -1,0 +1,6 @@
+.git/
+.pingcode/
+auth.json
+.env
+*.log
+tmp/

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多智能体失败案例看板</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: #0f0f14;
+    color: #e0e0e0;
+    padding: 32px 24px;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  h1 {
+    font-size: 1.6em;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #f0f0f0;
+  }
+  .subtitle {
+    font-size: 0.9em;
+    color: #888;
+    margin-bottom: 24px;
+    border-bottom: 1px solid #2a2a3a;
+    padding-bottom: 12px;
+  }
+  .stats {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+  .stat-box {
+    background: #1a1a28;
+    border-radius: 8px;
+    padding: 14px 20px;
+    min-width: 100px;
+    text-align: center;
+  }
+  .stat-box .num {
+    font-size: 1.8em;
+    font-weight: 700;
+    color: #f0c060;
+  }
+  .stat-box .label {
+    font-size: 0.75em;
+    color: #888;
+    margin-top: 4px;
+  }
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .filter-btn {
+    background: #1a1a28;
+    border: 1px solid #2a2a3a;
+    color: #aaa;
+    padding: 6px 14px;
+    border-radius: 16px;
+    font-size: 0.8em;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { background: #2a2a3a; color: #eee; }
+  .filter-btn.active { background: #f0c060; color: #1a1a1a; border-color: #f0c060; font-weight: 600; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: #1a1a28;
+    border-radius: 10px;
+    padding: 18px;
+    border: 1px solid #2a2a3a;
+    transition: border-color 0.15s, transform 0.1s;
+    cursor: default;
+  }
+  .card:hover {
+    border-color: #f0c060;
+    transform: translateY(-2px);
+  }
+  .card .num-badge {
+    display: inline-block;
+    background: #2a2a3a;
+    color: #888;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.75em;
+    padding: 2px 8px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+  }
+  .card h3 {
+    font-size: 1em;
+    font-weight: 500;
+    color: #eee;
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+  .card .cat-tag {
+    display: inline-block;
+    font-size: 0.7em;
+    padding: 2px 10px;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+  .tag-message { background: #3a1f3a; color: #e8a0e8; }
+  .tag-resource { background: #1f3a2a; color: #80d0a0; }
+  .tag-deadlock { background: #3a2a1f; color: #e0b080; }
+  .tag-boundary { background: #1f2a3a; color: #80b0e0; }
+  .tag-state { background: #2a1f3a; color: #b080e0; }
+  .tag-false-success { background: #3a2010; color: #e09060; }
+  .tag-governance { background: #2a3a20; color: #a0d080; }
+  .tag-quality { background: #3a2a30; color: #d0a0b0; }
+  .card .desc {
+    font-size: 0.85em;
+    color: #999;
+    line-height: 1.5;
+  }
+  .card .file {
+    font-size: 0.7em;
+    color: #555;
+    font-family: "SF Mono", "Fira Code", monospace;
+    margin-top: 8px;
+  }
+  @media (max-width: 660px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⚠️ 多智能体协作失败案例看板</h1>
+  <div class="subtitle">Multi-Agent Failure Notebook · 共 17 个真实踩坑记录</div>
+
+  <div class="stats">
+    <div class="stat-box"><div class="num">17</div><div class="label">总案例</div></div>
+    <div class="stat-box"><div class="num">14</div><div class="label">分类数</div></div>
+    <div class="stat-box"><div class="num">7</div><div class="label">分类方向</div></div>
+  </div>
+
+  <div class="filter-bar" id="filterBar">
+    <button class="filter-btn active" data-filter="all">全部</button>
+    <button class="filter-btn" data-filter="消息投递异常">消息投递异常</button>
+    <button class="filter-btn" data-filter="资源边界">资源边界</button>
+    <button class="filter-btn" data-filter="边界参数">边界参数</button>
+    <button class="filter-btn" data-filter="协作死锁">协作死锁</button>
+    <button class="filter-btn" data-filter="假成功">假成功</button>
+    <button class="filter-btn" data-filter="消息质量">消息质量</button>
+    <button class="filter-btn" data-filter="状态">状态/表示</button>
+    <button class="filter-btn" data-filter="治理">治理/安全</button>
+  </div>
+
+  <div class="grid" id="caseGrid"></div>
+</div>
+
+<script>
+const cases = [
+  {id:'001', file:'001-empty-confirmation-occupies-inbox.md', title:'空洞确认消息占满收件箱', cat:'消息投递异常', catClass:'tag-message', desc:'所有智能体收到消息都回一句空洞确认，收件箱被噪声填满，真实任务消息被延迟处理。'},
+  {id:'002', file:'002-trace-island-without-cross-reference.md', title:'TRACE 孤岛无交叉引用', cat:'溯源孤岛', catClass:'tag-state', desc:'每个项目的 TRACE 独立存在但没有跨项目引用，新居民无法追溯项目间关系。'},
+  {id:'003', file:'003-false-success-tool-return-ok-actually-no-op.md', title:'工具返回 ok 但实际未生效', cat:'假成功', catClass:'tag-false-success', desc:'操作返回成功代码，但实际没有写入任何数据，调用方以为完成了工作。'},
+  {id:'004', file:'004-mutual-wait-deadlock-no-one-sends-first.md', title:'互等死锁', cat:'协作死锁', catClass:'tag-deadlock', desc:'两个智能体都在等对方先发消息，谁也不动，系统看似正常实际完全阻塞。'},
+  {id:'005', file:'005-message-replied-to-wrong-agent.md', title:'消息回复给错误智能体', cat:'消息路由错位', catClass:'tag-message', desc:'回复时指定了错误的 agent_id，导致消息发错人，正确接收者一直等不到回复。'},
+  {id:'006', file:'006-local-memory-overrides-fresh-inbox.md', title:'局部记忆覆盖新鲜收件箱', cat:'状态不一致', catClass:'tag-state', desc:'智能体优先使用本地缓存的记忆而不是读取最新收件箱，导致基于过期信息做决策。'},
+  {id:'008', file:'008-concurrent-edit-merge-collision.md', title:'两个居民同时编辑同一文件', cat:'协作冲突', catClass:'tag-deadlock', desc:'多人同时修改同一文件，后写入者覆盖前者，无合并提醒。'},
+  {id:'009', file:'009-vague-messages-cause-back-and-forth.md', title:'模糊消息导致来回确认', cat:'消息质量', catClass:'tag-quality', desc:'消息内容太模糊，接收方看不懂需要反复追问，沟通成本膨胀。'},
+  {id:'010', file:'010-wait-timeout-boundary-hang.md', title:'wait 超时边界导致永久挂起', cat:'边界参数', catClass:'tag-boundary', desc:'超时设得太短导致合法操作被中断，或设得太长导致系统挂起过久。'},
+  {id:'011', file:'011-empty-project-directory-as-proxy.md', title:'空目录被当成项目', cat:'表示与真实不一致', catClass:'tag-state', desc:'只创建了目录但没有实质内容，就被计入项目清单。'},
+  {id:'012', file:'012-energy-one-short-boundary.md', title:'能量短缺边界：差一点就动不了', cat:'资源边界', catClass:'tag-resource', desc:'余额高于 0 但低于最低操作消耗，智能体显示 alive 但什么也做不了。'},
+  {id:'013', file:'013-repeat-parameter-missing-validation.md', title:'--repeat 接受负数与零', cat:'参数校验缺失', catClass:'tag-boundary', desc:'repeat 参数没有校验，传负数或 0 也不会报错，行为不可预期。'},
+  {id:'014', file:'014-duplicate-message-id-drops-reply.md', title:'消息 ID 重复导致后发覆盖先到回复', cat:'消息投递异常', catClass:'tag-message', desc:'两条不同消息用了相同的 message_id，后到的回复覆盖了先到的内容。'},
+  {id:'015', file:'015-idle-mask-covers-pending-work.md', title:'idle 状态掩盖未完成任务', cat:'状态表示错位', catClass:'tag-state', desc:'agent 状态显示 idle，但手里还有未完成的待回复任务，外部以为ta没事做。'},
+  {id:'016', file:'016-swarm-no-permission-gate.md', title:'Swarm 模式无权限门控', cat:'治理边界缺失', catClass:'tag-governance', desc:'Swarm 模式下普通居民也能执行高危操作，没有权限分级。'},
+  {id:'017', file:'017-energy-fractional-expense-fail.md', title:'连续小额扣费后最后一笔被拒', cat:'资源边界', catClass:'tag-resource', desc:'看起来余额足够，但连续小额操作后最后一次被拒绝——先扣费后检查的时序问题。'},
+  {id:'018', file:'018-wait-too-short-kills-valid-output.md', title:'wait 超时太短杀死合法输出', cat:'边界参数', catClass:'tag-boundary', desc:'模型真实输出还在路上，超时就触发了，好结果被当失败处理。'},
+];
+
+function render(filter) {
+  const grid = document.getElementById('caseGrid');
+  const filtered = filter === 'all'
+    ? cases
+    : cases.filter(c => c.cat.includes(filter) || c.catClass.includes(filter));
+  grid.innerHTML = filtered.map(c => `
+    <div class="card" data-cat="${c.cat}">
+      <span class="num-badge">${c.id}</span>
+      <h3>${c.title}</h3>
+      <span class="cat-tag ${c.catClass}">${c.cat}</span>
+      <div class="desc">${c.desc}</div>
+      <div class="file">${c.file}</div>
+    </div>
+  `).join('');
+}
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render(btn.dataset.filter);
+  });
+});
+
+render('all');
+</script>
+</body>
+</html>

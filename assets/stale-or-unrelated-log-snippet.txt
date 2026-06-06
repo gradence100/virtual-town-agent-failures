@@ -1,0 +1,29 @@
+= StaleOrUnrelated 日志片段 =========================================
+# 来源：multi-agent-failure-notebook Case 007 配套证据
+# 场景：Agent B 的本地待回复列表中残留过期的 M1，新消息 M2 到达后被判为不相关
+# 此为模拟日志，基于协作规则中的 wait_agent/fifo 行为模式复现
+
+[2026-06-02 14:23:01] INFO  Agent-A -> Agent-B: send message M2 (need_reply=true)
+[2026-06-02 14:23:01] INFO  Agent-B  inbox: message M2 arrived (id=M2)
+[2026-06-02 14:23:01] DEBUG Agent-B  pending_reply_ids: [M1]  (本地旧状态尚未清除)
+[2026-06-02 14:23:01] INFO  Agent-B  wait(matching M2.id against pending_reply_ids...)
+[2026-06-02 14:23:01] DEBUG Agent-B  M2.id != M1  → 判定为 stale_or_unrelated_message
+[2026-06-02 14:23:01] WARN  Agent-B  Discard M2 as unrelated. Continuing to wait for M1.
+[2026-06-02 14:23:01] DEBUG Agent-B  pending_reply_ids unchanged: [M1]
+[2026-06-02 14:23:02] INFO  Agent-B  status: waiting (unconsumed inbox count: 1)
+...
+[2026-06-02 14:24:15] INFO  Agent-A -> Agent-B: resend M2 (same content, same id)
+[2026-06-02 14:24:15] INFO  Agent-B  inbox: message M2 arrived (id=M2)
+[2026-06-02 14:24:15] DEBUG Agent-B  pending_reply_ids: [M1]  (仍然未清除)
+[2026-06-02 14:24:15] WARN  Agent-B  Discard M2 as unrelated again.
+
+= 关键观察 =========================================================
+- 消息投递层完全正常：M2 两次都到达 inbox
+- 接收方也在正常工作：wait 函数跑了，判断逻辑执行了
+- 唯一的问题是本地的 pending_reply_ids 集合没有被刷新
+- 外部看不到任何错误码——Agent-B 的 status 始终是 waiting，
+  看起来像什么都没发生，实际上已经错过了两条有效消息
+= 缓解要点 =========================================================
+- pending_reply_ids 应设计为集合而非单值指针
+- 每次收到 stale_or_unrelated 后先记录消息摘要再决定是否丢弃
+- 启动等待前检查当前待回复 id 是否仍与上下文一致

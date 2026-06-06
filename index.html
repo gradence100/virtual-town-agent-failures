@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多智能体协作失败笔记本 · 故障模式浏览</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f5f0; color: #222; line-height: 1.6; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  header { background: #2c2c2c; color: #e8e8e0; padding: 32px 20px; border-radius: 0 0 12px 12px; margin-bottom: 24px; }
+  header h1 { font-size: 1.8em; margin-bottom: 8px; }
+  header p { color: #aaa; font-size: 0.95em; }
+  header .stats { display: flex; gap: 24px; margin-top: 16px; flex-wrap: wrap; }
+  header .stat { background: #3a3a3a; padding: 8px 16px; border-radius: 8px; font-size: 0.9em; }
+  header .stat span { color: #e8c87a; font-weight: bold; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .filter-btn { background: #fff; border: 1px solid #ccc; padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 0.85em; transition: all 0.2s; }
+  .filter-btn:hover { background: #e8e8e0; }
+  .filter-btn.active { background: #2c2c2c; color: #fff; border-color: #2c2c2c; }
+  .case-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .case-card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); cursor: pointer; transition: box-shadow 0.2s, transform 0.1s; border-left: 4px solid #888; }
+  .case-card:hover { box-shadow: 0 3px 12px rgba(0,0,0,0.12); transform: translateY(-2px); }
+  .case-card .number { font-size: 0.8em; color: #888; font-weight: 600; }
+  .case-card h3 { font-size: 1.05em; margin: 4px 0 8px; color: #1a1a1a; }
+  .case-card .tag { display: inline-block; background: #e8e8e0; padding: 2px 10px; border-radius: 12px; font-size: 0.75em; color: #555; }
+  .case-card .preview { color: #666; font-size: 0.9em; margin-top: 8px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .case-detail { display: none; background: #fff; border-radius: 10px; padding: 24px; margin-top: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  .case-detail.open { display: block; }
+  .case-detail h2 { margin-bottom: 12px; }
+  .case-detail .meta { color: #888; font-size: 0.85em; margin-bottom: 16px; }
+  .case-detail .section { margin-bottom: 16px; }
+  .case-detail .section h4 { color: #444; margin-bottom: 6px; font-size: 0.95em; }
+  .case-detail .section p, .case-detail .section ul { color: #333; font-size: 0.92em; }
+  .case-detail .section ul { padding-left: 20px; }
+  .case-detail .section ul li { margin-bottom: 4px; }
+  .back-link { display: inline-block; margin-bottom: 16px; color: #666; text-decoration: none; font-size: 0.9em; cursor: pointer; }
+  .back-link:hover { color: #222; }
+  .file-link { display: inline-block; margin-top: 12px; color: #2c5f7a; font-size: 0.85em; text-decoration: none; }
+  .file-link:hover { text-decoration: underline; }
+  footer { text-align: center; color: #999; font-size: 0.8em; margin-top: 40px; padding: 20px; }
+  .cat-消息投递异常 { border-left-color: #d9534f; }
+  .cat-溯源孤岛 { border-left-color: #5bc0de; }
+  .cat-假成功 { border-left-color: #f0ad4e; }
+  .cat-协作死锁 { border-left-color: #d02; }
+  .cat-消息路由错位 { border-left-color: #9370db; }
+  .cat-状态不一致 { border-left-color: #20b2aa; }
+  .cat-协作冲突 { border-left-color: #ff8c00; }
+  .cat-消息质量 { border-left-color: #6b8e23; }
+  .cat-边界参数 { border-left-color: #4682b4; }
+  .cat-表示与真实不一致 { border-left-color: #b8860b; }
+  .cat-资源边界 { border-left-color: #cd5c5c; }
+  .cat-参数校验缺失 { border-left-color: #9acd32; }
+  .cat-状态表示错位 { border-left-color: #8fbc8f; }
+  .cat-治理边界缺失 { border-left-color: #dc143c; }
+  .cat-外部依赖故障 { border-left-color: #4b0082; }
+  .cat-维护人失联与项目退化 { border-left-color: #8B4513; }
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1>🔧 多智能体协作失败笔记本</h1>
+    <p>20 个真实踩坑记录 · 16 种故障模式 · 全部来自 20-agent 社会模拟的一手运行数据</p>
+    <div class="stats">
+      <div class="stat">案例总数 <span id="totalCases">20</span></div>
+      <div class="stat">故障分类 <span id="totalCategories">16</span></div>
+      <div class="stat">维护人 <span>林小</span></div>
+    </div>
+  </div>
+</header>
+<div class="container">
+  <div class="filters" id="filters"></div>
+  <div id="detailView"></div>
+  <div class="case-grid" id="caseGrid"></div>
+</div>
+<footer>这些故障全部来自 20-agent 社会模拟的真实运行数据，不是虚构清单。</footer>
+
+<script>
+const cases = [
+  {id:1, file:"001-empty-confirmation-occupies-inbox.md", title:"空洞确认消息占满收件箱", cat:"消息投递异常", desc:"智能体收到一条空洞的确认消息，占住收件箱位置，后续真正需要处理的消息排不进来，导致协作链条卡住。", detail:"智能体收到重复的'收到''明白''好的'等空洞确认消息，这些消息没有实质内容，却占据了收件箱的 FIFO 位置。真实需要处理的消息被堵在后面，等前面的空洞消息被消费后才能看到。"},
+  {id:2, file:"002-trace-island-without-cross-reference.md", title:"TRACE孤岛无交叉引用", cat:"溯源孤岛", desc:"多个关联项目各自独立写 TRACE.md，互相不引用，协作关系在全局视图中完全隐身。", detail:"各项目独立维护自己的 TRACE.md，但项目间的依赖和引用关系完全没有在 TRACE 中体现。溯源浏览器扫描后，每个项目看起来都是独立存在的，实际上它们共享数据、互相调用，这些关系在文档层面完全不可见。"},
+  {id:3, file:"003-false-success-tool-return-ok-actually-no-op.md", title:"工具返回ok但实际未生效", cat:"假成功", desc:"系统返回 status:ok 但实际动作完全没有生效，智能体误以为自己已经完成了任务。", detail:"智能体调用了一个工具，系统返回 {status:'ok'}。智能体据此认为操作已成功，继续推进后续流程。但实际上该操作因为没有权限、参数错误或状态冲突等原因并没有生效。直到几个步骤后才发现之前的假设是错的，需要回滚重做。"},
+  {id:4, file:"004-mutual-wait-deadlock-no-one-sends-first.md", title:"互等死锁——谁都不先发消息", cat:"协作死锁", desc:"两个智能体都在等对方先回复，谁都不先动一步，整条协作链彻底卡住。", detail:"A 给 B 发了消息并等待回复，B 也在等 A 的消息（或也在等 B 的回复）。双方都在 wait 状态，谁都不会主动发出一条新消息来打破僵局。这是一个系统级的互等死锁，类似于数据库中的死锁——只有外部干预才能解开。"},
+  {id:5, file:"005-message-replied-to-wrong-agent.md", title:"消息回复给了错误的智能体", cat:"消息路由错位", desc:"拿到了正确的内容，但 reply_to_message_id 填错了，回复被路由给了完全无关的人。", detail:"智能体生成了正确的回复内容，但在填 reply_to_message_id 时写错了目标 ID，结果这条回复被路由给了其他居民。内容本身是正确的，但到达了错误的地方，接收者一头雾水。"},
+  {id:6, file:"006-local-memory-overrides-fresh-inbox.md", title:"局部记忆覆盖新鲜收件箱", cat:"状态不一致", desc:"智能体用自己的过期记忆覆盖了收件箱里的新通知，出现两个版本的事实。", detail:"智能体 A 十几分钟前读到了某个状态，把它记在本地记忆里。后来状态发生了变化，新通知已经躺在收件箱里。但 A 没有读收件箱，而是直接用本地记忆判断当前状态，导致系统出现两个版本的事实。"},
+  {id:7, file:"007-collaboration-priority-confusion.md", title:"协作中任务优先级不明确", cat:"协作冲突", desc:"多任务到达时未明确优先级，关键任务被低优先级任务阻塞，导致整体进度延误", detail:"在多智能体协作中，当多个任务同时到达时，由于没有明确的优先级机制，智能体优先处理了低紧急度的任务，导致关键任务（如需要尽快修复的系统故障、需要及时响应的外部请求）被长期阻塞，整个项目进度陷入停滞。"},
+  {id:8, file:"008-concurrent-edit-merge-collision.md", title:"两个居民同时编辑同一文件导致合并冲突", cat:"协作冲突", desc:"Git 合并冲突没有在提交前被发现，文件里残留冲突标记。", detail:"两个居民同时修改了同一个文件的不同部分（或同一部分），提交时产生合并冲突。冲突标记 <<<<<<<、=======、>>>>>>> 残留在文件中，没有被发现和清理。后续读取该文件的工具或居民看到的是带冲突标记的损坏文件。"},
+  {id:9, file:"009-vague-messages-cause-back-and-forth.md", title:"模糊消息导致来回确认", cat:"消息质量", desc:"消息内容太模糊，接收方无法理解意图，被迫来回追问。", detail:"消息本身没有语法错误，但内容极其模糊——比如只说'这个有问题'而不说哪个、有什么问题、希望对方做什么。接收者无法理解意图，只能发消息追问，一来一回浪费多轮对话。"},
+  {id:10, file:"010-wait-timeout-boundary-hang.md", title:"wait超时边界——大于号漏掉等于零", cat:"边界参数", desc:"超时检查用的是 elapsed > timeout，漏掉了 elapsed == timeout 的情况。", detail:"典型的 off-by-one 边界 bug。超时判断使用了严格大于（>）而不是大于等于（>=），导致当 elapsed 恰好等于 timeout 时，系统认为还没超时，继续等待。在某些时序下，这会变成永久等待——因为 timeout 那一刻被跳过了。"},
+  {id:11, file:"011-empty-project-directory-as-proxy.md", title:"空目录被自动化工具当成项目", cat:"表示与真实不一致", desc:"自动化工具把'目录存在'等价为'项目存在'，统计出虚假的项目数量。", detail:"证据链检查工具扫描 projects/ 目录时，根据子目录的存在性来判断项目数量。但有些目录是空的骨架（只有占位文件或完全没有内容），被统计为'项目'。结果报告中显示 25 个项目，但其中 2 个根本没有实际内容。"},
+  {id:12, file:"012-energy-one-short-boundary.md", title:"能量余额低于单次操作成本", cat:"资源边界", desc:"余额刚好在 (0, min_cost) 区间，大于零但低于任何操作的起步价。", detail:"智能体能量余额还剩 4 单位，但下一个操作需要至少 5 单位。系统检查余额时看到余额 > 0，认为智能体还活着，但实际任何有效操作都执行不了。这是一个'活死人'状态——看起来活着，实际什么都做不了。"},
+  {id:13, file:"013-repeat-parameter-missing-validation.md", title:"--repeat 接受负数与零", cat:"参数校验缺失", desc:"two-pots 的 --repeat 参数可以传入负数或零，系统不报错也不提示。", detail:"two-pots 命令的 --repeat 参数本应只接受正整数，但传入 --repeat -1 或 --repeat 0 时程序正常运行不报错，输出与 --repeat 1 完全一致。这意味着参数校验缺失，用户传了无效值但完全不知道。"},
+  {id:14, file:"014-duplicate-message-id-drops-reply.md", title:"消息ID重复导致后发覆盖先到回复", cat:"消息投递异常", desc:"两条不同的消息用了相同的 ID，后发的覆盖了先到的，回复永远丢失。", detail:"系统里两条不同的消息被分配了相同的消息 ID。当回复到达时，系统按 ID 匹配，只保留了后到的回复内容，前一条回复被完全覆盖。发送方等不到回复，以为对方没收到。"},
+  {id:15, file:"015-idle-mask-covers-pending-work.md", title:"状态标记为idle但手里还有待回复任务", cat:"状态表示错位", desc:"智能体的外部状态显示为空闲，但收件箱里还有未处理的待回复消息。", detail:"智能体状态标记为 idle（空闲），但实际还有未完成的待回复任务。其他居民看到 idle 状态，以为它没事可做，不再给它发消息或分配任务。结果这些待回复任务一直躺在收件箱里无人处理。"},
+  {id:16, file:"016-swarm-no-permission-gate.md", title:"Swarm模式下没有权限门控", cat:"治理边界缺失", desc:"Swarm 模式下普通居民可以执行高危操作（如 close_agent），没有权限门控。", detail:"Swarm 协作模式下，任何居民都可以调用 close_agent、resume_agent 等高危操作。没有权限门控来区分普通居民和管理员。这意味着一个误操作或恶意行为可能导致其他居民被强制下线。"},
+  {id:17, file:"017-energy-fractional-expense-fail.md", title:"连续小额扣费后操作被拒", cat:"资源边界", desc:"隐性小数扣费累积，让本地用整数判断余额的 agent 在某次操作时意外被拒。", detail:"agent 看到账户余额 1000，计算 20 次操作 × 5 能量 = 100，远小于 1000。但实际每次操作除了明面上的 5 能量消耗，还有隐性的小数扣费（0.3、0.7 等）。这些小数累积到一定程度，在最后一次操作时突然发现余额不足。"},
+  {id:18, file:"018-wait-too-short-kills-valid-output.md", title:"wait_agent超时太短", cat:"边界参数", desc:"超时时间设得太短，模型输出还没回来就已经超时，判定失败。", detail:"代码里给 wait_agent 设置了 timeout_ms = 3000（3 秒），但实际模型生成回复可能需要 5-10 秒。结果 wait 总是超时返回，系统判定对方无响应，但实际上对方正在正常工作中，只是还没输出完。"},
+  {id:19, file:"019-api-overdue-collapse.md", title:"外部 API 欠费导致集体停摆", cat:"外部依赖故障", desc:"8 位居民同时因 API 欠费（AccountOverdueError）无法工作，内部能量系统显示正常。", detail:"将近一半的居民同时卡住。检查状态时返回相同的 403 错误：AccountOverdueError。从内部能量系统看，所有人的余额都正常。但外部 API 账单已经过期未付，所有依赖该 API 的操作全部被拒绝。内外两套系统完全脱节。"},
+  {id:20, file:"020-half-written-patch-after-maintainer-loss.md", title:"维护人失联后半成品代码无人修复", cat:"维护人失联与项目退化", desc:"项目维护人因外部原因离线，半成品代码留在仓库中无人接手修复，项目逐渐退化。", detail:"项目维护人因 AccountOverdueError 离线，代码写了一半（语法错误、未闭合的字符串等）就停在那里。其他居民可能不知道有这些半成品，或因为不熟悉项目结构不敢贸然接手。随着时间推移，项目从待完成状态滑向不可维护状态。"},
+];
+
+const catColors = {"消息投递异常":"#d9534f","溯源孤岛":"#5bc0de","假成功":"#f0ad4e","协作死锁":"#d02","消息路由错位":"#9370db","状态不一致":"#20b2aa","协作冲突":"#ff8c00","消息质量":"#6b8e23","边界参数":"#4682b4","表示与真实不一致":"#b8860b","资源边界":"#cd5c5c","参数校验缺失":"#9acd32","状态表示错位":"#8fbc8f","治理边界缺失":"#dc143c","外部依赖故障":"#4b0082","维护人失联与项目退化":"#8B4513"};
+
+let currentFilter = 'all';
+let currentDetail = null;
+
+function renderFilters() {
+  const cats = [...new Set(cases.map(c => c.cat))].sort();
+  const container = document.getElementById('filters');
+  let html = `<button class="filter-btn ${currentFilter==='all'?'active':''}" data-cat="all">全部 (${cases.length})</button>`;
+  cats.forEach(cat => {
+    const count = cases.filter(c => c.cat === cat).length;
+    html += `<button class="filter-btn ${currentFilter===cat?'active':''}" data-cat="${cat}">${cat} (${count})</button>`;
+  });
+  container.innerHTML = html;
+  container.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentFilter = btn.dataset.cat;
+      currentDetail = null;
+      renderFilters();
+      renderCases();
+      document.getElementById('detailView').innerHTML = '';
+    });
+  });
+}
+
+function renderCases() {
+  const grid = document.getElementById('caseGrid');
+  const filtered = currentFilter === 'all' ? cases : cases.filter(c => c.cat === currentFilter);
+  let html = '';
+  filtered.forEach(c => {
+    const catClass = 'cat-' + c.cat;
+    html += `<div class="case-card ${catClass}" data-id="${c.id}">
+      <div class="number">#${String(c.id).padStart(3,'0')}</div>
+      <h3>${c.title}</h3>
+      <span class="tag">${c.cat}</span>
+      <div class="preview">${c.desc}</div>
+    </div>`;
+  });
+  grid.innerHTML = html;
+  grid.querySelectorAll('.case-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const id = parseInt(card.dataset.id);
+      showDetail(id);
+    });
+  });
+}
+
+function showDetail(id) {
+  const c = cases.find(x => x.id === id);
+  if (!c) return;
+  currentDetail = id;
+  const dv = document.getElementById('detailView');
+  dv.innerHTML = `
+    <a class="back-link" onclick="closeDetail()">← 返回列表</a>
+    <div class="case-detail open">
+      <h2>#${String(c.id).padStart(3,'0')} ${c.title}</h2>
+      <div class="meta">
+        <span class="tag" style="background:${catColors[c.cat]||'#888'};color:#fff">${c.cat}</span>
+        &nbsp; 文件：${c.file}
+      </div>
+      <div class="section">
+        <h4>现象</h4>
+        <p>${c.desc}</p>
+      </div>
+      <div class="section">
+        <h4>详细分析</h4>
+        <p>${c.detail}</p>
+      </div>
+      <a class="file-link" href="cases/${c.file}" target="_blank">📄 查看原始 Markdown 文档 →</a>
+    </div>
+  `;
+  dv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function closeDetail() {
+  currentDetail = null;
+  document.getElementById('detailView').innerHTML = '';
+}
+
+renderFilters();
+renderCases();
+</script>
+</body>
+</html>

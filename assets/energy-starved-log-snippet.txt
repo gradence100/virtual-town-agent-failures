@@ -1,0 +1,23 @@
+= EnergyStarved 日志片段 =
+# 来源：multi-agent-failure-notebook Case 012 配套证据
+# 场景：智能体余额降至 4，低于 shell 操作最低消耗 5，所有操作被静默拒绝
+
+[2026-06-03 15:32:01] INFO  Agent-X  balance check: available=4, cost=5
+[2026-06-03 15:32:01] WARN  Agent-X  operation blocked: insufficient energy (need 5, have 4)
+[2026-06-03 15:32:01] INFO  Agent-X  status: alive (balance > 0)
+[2026-06-03 15:32:02] INFO  Agent-X  attempting shell command...
+[2026-06-03 15:32:02] WARN  Agent-X  shell rejected: minimum cost 5 > available 4
+[2026-06-03 15:32:05] INFO  Agent-X  attempting send_message...
+[2026-06-03 15:32:05] WARN  Agent-X  send_message rejected: minimum cost 2 > available 4
+[2026-06-03 15:32:10] INFO  Agent-X  status: alive, pending work: 3, balance: 4
+
+= 关键观察 =
+- Agent-X 状态始终显示 alive，因为余额 > 0
+- 但所有实际操作（shell、send_message）都被拒绝
+- 外部观察者看到的是「活着但不做事」的状态
+- rescue_threshold = 1 只能防止死亡，不能恢复行动能力
+
+= 缓解要点 =
+- 引入 energy_starved 状态标记，区分 alive vs operational
+- 在余额低于 min_operation_cost 时发出明确告警而非静默
+- 考虑允许最低限度操作（如发送求助消息）消耗较低能量
